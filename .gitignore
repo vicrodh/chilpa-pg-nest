@@ -5,3 +5,7 @@ evidence/
 *.so
 *.moc
 qml/*.qsb
+*.dll
+*.obj
+*.lib
+*.exp
