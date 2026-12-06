@@ -6,6 +6,11 @@ from pathlib import Path
 import zipfile
 
 root = Path(__file__).resolve().parents[1]
+# The limits Chilpa's installer applies (chilpa-api plugin_package.rs, 0.1.2 to 0.1.4).
+PACKAGE_MOST = 64 * 1024 * 1024
+EXPANDED_MOST = 128 * 1024 * 1024
+FILE_MOST = 32 * 1024 * 1024
+FILES_MOST = 4096
 manifest = json.loads((root / "manifest.json").read_text())
 archives = sorted((root / "dist").glob("*.zip"))
 if not archives:
@@ -22,9 +27,11 @@ for path in archives:
         manifests = [entry.filename for entry in entries if Path(entry.filename).name == "manifest.json"]
         assert len(manifests) == 1, "Expected one manifest"
         assert json.loads(archive.read(manifests[0])) == manifest, "Packaged manifest differs from source"
-        assert path.stat().st_size <= 32 * 1024 * 1024, "Compressed package exceeds host limit"
-        assert sum(entry.file_size for entry in entries) <= 64 * 1024 * 1024, "Expanded package exceeds host limit"
-        assert all(entry.file_size <= 16 * 1024 * 1024 for entry in entries), "ZIP member exceeds host limit"
+        assert path.stat().st_size <= PACKAGE_MOST, "Compressed package exceeds host limit"
+        assert sum(entry.file_size for entry in entries) <= EXPANDED_MOST, "Expanded package exceeds host limit"
+        assert len(entries) <= FILES_MOST, "Package holds more files than the host accepts"
+        oversized = [f"{entry.filename} ({entry.file_size} bytes)" for entry in entries if entry.file_size > FILE_MOST]
+        assert not oversized, f"ZIP members exceed the host limit: {oversized}"
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     path.with_suffix(".zip.sha256").write_text(f"{digest}  {path.name}\n")
     reports.append({"package": path.name, "sha256": digest, "id": manifest["id"], "version": manifest["version"], "archive_check": "passed", "host_integration": "not_run_by_this_check"})
