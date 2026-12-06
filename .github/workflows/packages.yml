@@ -59,6 +59,8 @@ jobs:
             rm -rf "$RUNNER_TEMP/Qt"
           done
           qt="$RUNNER_TEMP/Qt/$QT_VERSION/${{ matrix.qt_dir }}"
+          # The arm64 archives keep the prefix Qt was built under in their pkg-config files.
+          sed -i "s|/home/qt/work/install|$qt|g" "$qt"/lib/pkgconfig/*.pc
           echo "$qt/bin" >> "$GITHUB_PATH"
           echo "LD_LIBRARY_PATH=$qt/lib" >> "$GITHUB_ENV"
           echo "PKG_CONFIG_PATH=$qt/lib/pkgconfig" >> "$GITHUB_ENV"

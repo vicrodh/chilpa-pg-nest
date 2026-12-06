@@ -107,8 +107,10 @@ for dependency, name in worker_libraries:
     (destination / name).parent.mkdir(parents=True, exist_ok=True)
     if mac:
         # Qt's frameworks hold both processors; the package keeps this one's.
-        # Each slice carries its own signature, so the thin copy stays signed.
+        # The slice's signature seals the framework's resources, which the
+        # package does not carry, so the thin copy is signed again on its own.
         subprocess.run(["lipo", str(dependency), "-thin", architecture, "-output", str(destination / name)], check=True)
+        subprocess.run(["codesign", "--force", "--sign", "-", str(destination / name)], check=True)
     else:
         shutil.copyfile(dependency, destination / name)
 if mac:
