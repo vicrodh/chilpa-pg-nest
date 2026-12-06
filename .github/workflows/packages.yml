@@ -48,8 +48,13 @@ jobs:
             libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev libdbus-1-3 libxcb-cursor0 xvfb xauth
           python3 -m venv "$RUNNER_TEMP/qt-installer"
           "$RUNNER_TEMP/qt-installer/bin/python" -m pip install aqtinstall==3.3.0
-          "$RUNNER_TEMP/qt-installer/bin/python" -m aqt install-qt "${{ matrix.qt_host }}" desktop "$QT_VERSION" \
-            "${{ matrix.qt_arch }}" --outputdir "$RUNNER_TEMP/Qt"
+          # A Qt mirror can serve a truncated archive; a second download comes from another.
+          for attempt in 1 2 3; do
+            "$RUNNER_TEMP/qt-installer/bin/python" -m aqt install-qt "${{ matrix.qt_host }}" desktop "$QT_VERSION" \
+              "${{ matrix.qt_arch }}" --outputdir "$RUNNER_TEMP/Qt" && break
+            [ "$attempt" = 3 ] && exit 1
+            rm -rf "$RUNNER_TEMP/Qt"
+          done
           qt="$RUNNER_TEMP/Qt/$QT_VERSION/${{ matrix.qt_dir }}"
           echo "$qt/bin" >> "$GITHUB_PATH"
           echo "LD_LIBRARY_PATH=$qt/lib" >> "$GITHUB_ENV"

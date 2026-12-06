@@ -55,11 +55,13 @@ elif mac:
     if not qmake.is_file():
         raise SystemExit("Set QMAKE to the qmake of the macOS Qt build.")
     query = lambda name: Path(subprocess.check_output([str(qmake), "-query", name], text=True).strip())
-    libraries, binaries = query("QT_INSTALL_LIBS"), query("QT_INSTALL_BINS")
+    headers, libraries, binaries = query("QT_INSTALL_HEADERS"), query("QT_INSTALL_LIBS"), query("QT_INSTALL_BINS")
     moc = query("QT_INSTALL_LIBEXECS") / "moc"
     architecture = "arm64" if machine == "aarch64" else "x86_64"
     clang = ["clang++", "-std=c++17", "-arch", architecture,
-             "-DNDEBUG", "-DQT_NO_DEBUG", "-F" + str(libraries)]
+             "-DNDEBUG", "-DQT_NO_DEBUG", "-F" + str(libraries),
+             # Header-only modules such as QtQmlIntegration are not frameworks.
+             "-I" + str(headers)]
     def includes(*modules):
         return [f"-I{libraries / ('Qt' + module + '.framework/Headers')}" for module in modules]
     def frameworks(*modules):
