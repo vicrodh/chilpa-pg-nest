@@ -35,7 +35,7 @@ Item {
                 Text { width:parent.width; text:panel.t("Automatic edition lookup. Back scans may need cropping; your front cover is preserved."); font.pointSize:T.Type.small; color:T.Theme.color.textSecondary; wrapMode:Text.WordWrap }
                 Flow { width:parent.width; spacing:6
                     Ui.PillButton { objectName:"nestSearchSpines"; text:panel.t("Review editions"); enabled:panel.album !== null && panel.resolver !== null && !panel.resolver.busy && !panel.backend.offline; onClicked:panel.resolver.retry(panel.album) }
-                    Ui.PillButton { objectName:"nestImportSpine"; text:panel.t("Import scan"); enabled:panel.album !== null && !logic.busy; onClicked:logic.importImage() }
+                    Ui.PillButton { objectName:"nestImportSpine"; text:panel.t("Import scan"); enabled:panel.album !== null && !logic.busy && logic.canImport; onClicked:logic.importImage() }
                 }
                 Text { width:parent.width; text:panel.t(logic.error || logic.notice || (panel.resolver ? panel.resolver.status : "")); visible:text !== ""; color:logic.error ? T.Theme.color.statusNegative : T.Theme.color.textSecondary; font.pointSize:T.Type.small; wrapMode:Text.WordWrap }
                 App.SettingsRow {

@@ -1,0 +1,2 @@
+module app.chilpa.kit
+singleton SystemDialogs 1.0 SystemDialogs.qml
