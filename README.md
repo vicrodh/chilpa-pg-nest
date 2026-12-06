@@ -378,6 +378,12 @@ When upgrading from 0.5.7, restart Chilpa once if Nest has already stopped
 reopening in that session. The new plugin cannot load its lifetime guard into
 a host mount that the old version has already left inactive.
 
+Version 0.5.9 is the first with packages for Linux on x86_64 and arm64, macOS
+on Apple silicon and Intel, and Windows on x86_64. On Linux the worker now
+carries the QtCore and ICU libraries it links: inside the plugin sandbox it
+sees only the system's own libraries, and 0.5.8 did not start where the system
+has no Qt 6.11. The presentation itself is unchanged.
+
 The alphabet index uses Nest's own palette in every finish. Available letters
 use the main text color and a stronger weight; unavailable letters remain
 readable without looking actionable.
