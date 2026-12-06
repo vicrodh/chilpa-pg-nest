@@ -48,10 +48,13 @@ jobs:
             libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev libdbus-1-3 libxcb-cursor0 xvfb xauth
           python3 -m venv "$RUNNER_TEMP/qt-installer"
           "$RUNNER_TEMP/qt-installer/bin/python" -m pip install aqtinstall==3.3.0
-          # A Qt mirror can serve a truncated archive; a second download comes from another.
+          # Only what the build and tests use: moc is in qtbase, qmlformat and
+          # qmltestrunner in qtdeclarative. The arm64 qttools archive fails to
+          # unpack, and a mirror can serve a truncated one, so it retries.
           for attempt in 1 2 3; do
             "$RUNNER_TEMP/qt-installer/bin/python" -m aqt install-qt "${{ matrix.qt_host }}" desktop "$QT_VERSION" \
-              "${{ matrix.qt_arch }}" --outputdir "$RUNNER_TEMP/Qt" && break
+              "${{ matrix.qt_arch }}" --archives qtbase qtdeclarative qtsvg qtwayland icu \
+              --outputdir "$RUNNER_TEMP/Qt" && break
             [ "$attempt" = 3 ] && exit 1
             rm -rf "$RUNNER_TEMP/Qt"
           done
