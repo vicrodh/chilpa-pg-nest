@@ -384,6 +384,14 @@ carries the QtCore and ICU libraries it links: inside the plugin sandbox it
 sees only the system's own libraries, and 0.5.8 did not start where the system
 has no Qt 6.11. The presentation itself is unchanged.
 
+Version 0.5.10 opens its presentation on Windows. Chilpa's Windows build does
+not ship Qt's QtQuick.Dialogs module and the spine panel imported it, so in
+0.5.9 the whole presentation failed to load there. Importing a spine scan now
+uses Chilpa's own file dialog, present since Chilpa 0.1.4; on an older host the
+Import scan button stays off. The released-host check now opens the
+presentation in the real window on every platform and hands the spine panel a
+path the way the system dialog gives one.
+
 The alphabet index uses Nest's own palette in every finish. Available letters
 use the main text color and a stronger weight; unavailable letters remain
 readable without looking actionable.
