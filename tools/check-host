@@ -76,9 +76,9 @@ with tempfile.TemporaryDirectory(prefix="chilpa-nest-host-") as temporary:
         folder = profile / "media" / str(index)
         folder.mkdir()
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=" + ("0x49695a" if index == 0 else "0xa36b49") + ":s=256x256", "-frames:v", "1", str(folder / "cover.png")], check=True)
-        signal="anoisesrc=color=pink:amplitude=0.5:sample_rate=44100:seed=143" if options.signal_fixture else "anullsrc=r=44100:cl=stereo"
+        noise="anoisesrc=color=pink:amplitude=0.5:sample_rate=44100:seed=143" if options.signal_fixture else "anullsrc=r=44100:cl=stereo"
         for number, track_title in [(1,"First light"),(2,"Second light")]:
-            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", signal, "-t", "120" if options.performance else "40", "-metadata", "album=" + title, "-metadata", "artist=" + artist, "-metadata", "album_artist=" + artist, "-metadata", "title="+track_title, "-metadata", "track="+str(number), "-metadata", "date=" + str(year), "-c:a", "flac", str(folder / f"{number:02}.flac")], check=True)
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", noise, "-t", "120" if options.performance else "40", "-metadata", "album=" + title, "-metadata", "artist=" + artist, "-metadata", "album_artist=" + artist, "-metadata", "title="+track_title, "-metadata", "track="+str(number), "-metadata", "date=" + str(year), "-c:a", "flac", str(folder / f"{number:02}.flac")], check=True)
     if options.performance:
         for index in range(6,96):
             folder=profile/"media"/str(index);folder.mkdir()
