@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shlex
 import shutil
 import subprocess
@@ -29,8 +30,7 @@ mocked = ["presentation_lifetime", "palette", "spines", "case_pose", "disc_art",
 worker_name = "plugin.exe" if windows else "plugin"
 library_name = "nestnative.dll" if windows else "libnestnative.dylib" if mac else "libnestnative.so"
 # What travels beside the worker, as (file, path in the package): inside its
-# sandbox it reaches no other copy of Qt, so on Windows and macOS the one
-# library it links goes with it.
+# sandbox it reaches no other copy of Qt, so the Qt it links goes with it.
 worker_libraries = []
 if windows:
     # Run from a Visual Studio developer prompt (cl and link on PATH), with
@@ -73,7 +73,23 @@ elif mac:
     worker_libraries.append((libraries / core, core))
 else:
     flags = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "--libs", "Qt6Core"], text=True))
-    subprocess.run(["c++", "-std=c++17", "-Os", "-fPIC", "-s", str(root / "src/plugin.cpp"), "-o", str(destination / worker_name), *flags], check=True)
+    qt_libraries = Path(subprocess.check_output(["pkg-config", "--variable=libdir", "Qt6Core"], text=True).strip()).resolve()
+    # The worker finds QtCore beside itself, where the package puts it.
+    subprocess.run(["c++", "-std=c++17", "-Os", "-fPIC", "-s", str(root / "src/plugin.cpp"), "-o", str(destination / worker_name),
+        "-Wl,-rpath,$ORIGIN", *flags], check=True)
+    # Its sandbox shows the system's /usr, which may hold another Qt or none.
+    # What the worker loads from Qt's own folder (QtCore and, in Qt's Linux
+    # builds, its ICU) goes with it. A Qt installed under /usr is the
+    # system's own, and a package built against it relies on the system.
+    if not str(qt_libraries).startswith(("/usr/", "/lib")):
+        pending = [destination / worker_name]
+        while pending:
+            listing = subprocess.check_output(["ldd", str(pending.pop())], text=True,
+                env={**os.environ, "LD_LIBRARY_PATH": str(qt_libraries)})
+            for name, path in re.findall(r"^\s*(\S+) => (/\S+)", listing, re.MULTILINE):
+                if Path(path).resolve().parent == qt_libraries and name not in {known for _, known in worker_libraries}:
+                    worker_libraries.append((Path(path), name))
+                    pending.append(Path(path))
     libexec = Path(subprocess.check_output(["pkg-config", "--variable=libexecdir", "Qt6Core"], text=True).strip())
     moc = libexec / "moc"
     if not moc.is_file():
@@ -122,6 +138,15 @@ if mac:
                    if line.split()[0].startswith("@rpath/") and line.split()[0].removeprefix("@rpath/") not in bundled]
         if missing:
             raise SystemExit(f"{binary.name} loads {missing}, which the package does not carry")
+if not windows and not mac and worker_libraries:
+    # Without help from the environment, Qt and ICU must resolve beside the worker.
+    clean = {key: value for key, value in os.environ.items() if key != "LD_LIBRARY_PATH"}
+    listing = subprocess.check_output(["ldd", str(destination / worker_name)], text=True, env=clean).splitlines()
+    beside = (str(destination), str(destination.resolve()))
+    strays = [line.strip() for line in listing if "not found" in line
+              or (re.search(r"lib(Qt6|icu)", line) and not any(folder + "/" in line for folder in beside))]
+    if strays:
+        raise SystemExit(f"{worker_name} loads {strays} from outside the package")
 native_folder = "native_" + hashlib.sha256(library.read_bytes()).hexdigest()[:12]
 archive = root / "dist" / f"chilpa-nest-{manifest['version']}-{target}.zip"
 
