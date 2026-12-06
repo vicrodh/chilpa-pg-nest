@@ -111,7 +111,9 @@ jobs:
         run: |
           python3 tools/build-native
           python3 -m unittest discover -s tests -p 'test_*.py' -v
-          QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software qmltestrunner -input tests
+          # The spectrum's cadence and pixel tests run on Linux with OpenGL;
+          # this runner has only the software renderer on a slow VM.
+          QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python3 tools/run-qml-tests --skip tst_spectrum.qml
       - name: Verify and checksum the packages
         run: python3 tools/check-package
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -166,7 +168,8 @@ jobs:
           python -m unittest discover -s tests -p 'test_*.py' -v
           $env:QT_QPA_PLATFORM = 'offscreen'
           $env:QT_QUICK_BACKEND = 'software'
-          qmltestrunner -input tests
+          # The spectrum's cadence and pixel tests run on Linux with OpenGL.
+          python tools/run-qml-tests --skip tst_spectrum.qml
       - name: Verify and checksum the packages
         run: python tools/check-package
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

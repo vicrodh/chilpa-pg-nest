@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Run each QML test file through qmltestrunner and require its totals.
+
+qmltestrunner writes its results to a file here, so a run that prints
+nothing (as it did on Windows CI) fails instead of passing silently.
+"""
+import argparse
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+root = Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--skip", action="append", default=[], help="a test file name to leave out, with the reason in CI")
+options = parser.parse_args()
+runner = shutil.which("qmltestrunner")
+if not runner:
+    raise SystemExit("qmltestrunner is not on PATH")
+failed = []
+with tempfile.TemporaryDirectory(prefix="nest-qml-") as folder:
+    for test in sorted((root / "tests").glob("tst_*.qml")):
+        if test.name in options.skip:
+            print(f"SKIPPED FILE {test.name}")
+            continue
+        output = Path(folder) / (test.stem + ".txt")
+        result = subprocess.run([runner, "-input", str(test), "-o", f"{output},txt"], cwd=root)
+        text = output.read_text(errors="replace") if output.is_file() else ""
+        print(text)
+        totals = re.search(r"Totals: (\d+) passed, (\d+) failed", text)
+        if result.returncode != 0 or not totals or totals.group(2) != "0" or totals.group(1) == "0":
+            failed.append(f"{test.name} (exit {result.returncode}, {totals.group(0) if totals else 'no totals'})")
+if failed:
+    raise SystemExit("QML tests failed: " + "; ".join(failed))
+print("QML tests passed")
