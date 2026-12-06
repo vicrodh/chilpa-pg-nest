@@ -41,9 +41,10 @@ Nest. In that state the LCD shows the current track and transport keys stay
 available; Eject still requires a loaded disc.
 
 The primary compact target is a Raspberry Pi 4 with a 1024 × 600 touch
-screen. The supplied artifacts are Linux x86_64; an ARM build and physical
-Pi/touchscreen smoke are still required. Desktop fixture results do not
-establish Raspberry Pi frame rate.
+screen. Packages are built for Linux (x86_64 and arm64), macOS (Apple
+Silicon and Intel) and Windows (x86_64); a physical Pi/touchscreen smoke is
+still required. Desktop fixture results do not establish Raspberry Pi frame
+rate.
 
 ## Shelves, ordering and finishes
 
@@ -128,10 +129,14 @@ The process worker only negotiates lifecycle; it owns no catalog or audio.
 
 ## Build and try
 
-Requires Linux, C++17, Python 3, pkg-config and Qt 6 Core, Quick, Gui and
-Network development packages, including moc.
-The helper links Qt dynamically.
-Build a separate package for every OS/architecture advertised.
+On Linux it requires C++17, Python 3, pkg-config and Qt 6 Core, Quick, Gui and
+Network development packages, including moc. On macOS and Windows, `QMAKE`
+names the qmake of the Qt release the host is built with; Windows also needs
+a Visual Studio x64 developer prompt. The display library runs in the host
+process, so it must match the host's Qt. The helper links Qt dynamically;
+on macOS and Windows its QtCore travels in the package.
+Build a separate package for every OS/architecture advertised; CI builds all
+five.
 
 ```sh
 python3 tools/build-native

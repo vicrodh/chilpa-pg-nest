@@ -5,7 +5,10 @@ import platform
 import subprocess
 import unittest
 
-PROGRAM = Path(__file__).resolve().parents[1] / "dist" / ("linux-" + platform.machine()) / "plugin"
+SYSTEM = {"Linux": "linux", "Darwin": "macos", "Windows": "windows"}[platform.system()]
+MACHINE = {"amd64": "x86_64", "x64": "x86_64", "arm64": "aarch64"}.get(platform.machine().lower(), platform.machine())
+PROGRAM = (Path(__file__).resolve().parents[1] / "dist" / f"{SYSTEM}-{MACHINE}"
+           / ("plugin.exe" if SYSTEM == "windows" else "plugin"))
 
 
 class WorkerTests(unittest.TestCase):

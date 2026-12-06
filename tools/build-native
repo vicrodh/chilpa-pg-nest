@@ -14,10 +14,11 @@ import zipfile
 root = Path(__file__).resolve().parents[1]
 manifest = json.loads((root / "manifest.json").read_text())
 windows = platform.system() == "Windows"
-if platform.system() not in ("Linux", "Windows"):
-    raise SystemExit("This POC packager supports Linux and Windows.")
+mac = platform.system() == "Darwin"
+if platform.system() not in ("Linux", "Windows", "Darwin"):
+    raise SystemExit("This packager supports Linux, macOS and Windows.")
 machine = {"amd64": "x86_64", "x64": "x86_64", "arm64": "aarch64"}.get(platform.machine().lower(), platform.machine())
-target = ("windows-" if windows else "linux-") + machine
+target = ("windows-" if windows else "macos-" if mac else "linux-") + machine
 destination = root / "dist" / target
 destination.mkdir(parents=True, exist_ok=True)
 native = root / "qml/native"
@@ -26,9 +27,10 @@ mocked = ["presentation_lifetime", "palette", "spines", "case_pose", "disc_art",
 # The worker is the plugin's program; Qt loads the display's library by
 # the platform's own name for `plugin nestnative` in its qmldir.
 worker_name = "plugin.exe" if windows else "plugin"
-library_name = "nestnative.dll" if windows else "libnestnative.so"
-# What travels beside the worker: inside its sandbox it reaches no other
-# copy of Qt, so on Windows the one library it links goes with it.
+library_name = "nestnative.dll" if windows else "libnestnative.dylib" if mac else "libnestnative.so"
+# What travels beside the worker, as (file, path in the package): inside its
+# sandbox it reaches no other copy of Qt, so on Windows and macOS the one
+# library it links goes with it.
 worker_libraries = []
 if windows:
     # Run from a Visual Studio developer prompt (cl and link on PATH), with
@@ -46,7 +48,27 @@ if windows:
         return [f"/I{headers / ('Qt' + module)}" for module in modules]
     subprocess.run(["cl", *msvc, "/O1", *includes("Core"), str(root / "src/plugin.cpp"), "/Fe" + str(destination / worker_name),
         "/Fo" + str(destination) + "\\", "/link", str(libraries / "Qt6Core.lib")], check=True)
-    worker_libraries.append(binaries / "Qt6Core.dll")
+    worker_libraries.append((binaries / "Qt6Core.dll", "Qt6Core.dll"))
+elif mac:
+    # QMAKE names the qmake of the macOS Qt build the host is built with.
+    qmake = Path(os.environ.get("QMAKE") or shutil.which("qmake") or "")
+    if not qmake.is_file():
+        raise SystemExit("Set QMAKE to the qmake of the macOS Qt build.")
+    query = lambda name: Path(subprocess.check_output([str(qmake), "-query", name], text=True).strip())
+    libraries, binaries = query("QT_INSTALL_LIBS"), query("QT_INSTALL_BINS")
+    moc = query("QT_INSTALL_LIBEXECS") / "moc"
+    architecture = "arm64" if machine == "aarch64" else "x86_64"
+    clang = ["clang++", "-std=c++17", "-arch", architecture,
+             "-DNDEBUG", "-DQT_NO_DEBUG", "-F" + str(libraries)]
+    def includes(*modules):
+        return [f"-I{libraries / ('Qt' + module + '.framework/Headers')}" for module in modules]
+    def frameworks(*modules):
+        return [argument for module in modules for argument in ("-framework", "Qt" + module)]
+    # The worker finds QtCore beside itself, where the package puts it.
+    subprocess.run([*clang, "-Os", *includes("Core"), str(root / "src/plugin.cpp"), "-o", str(destination / worker_name),
+        *frameworks("Core"), "-Wl,-rpath,@executable_path"], check=True)
+    core = "QtCore.framework/Versions/A/QtCore"
+    worker_libraries.append((libraries / core, core))
 else:
     flags = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "--libs", "Qt6Core"], text=True))
     subprocess.run(["c++", "-std=c++17", "-Os", "-fPIC", "-s", str(root / "src/plugin.cpp"), "-o", str(destination / worker_name), *flags], check=True)
@@ -59,18 +81,43 @@ for name in ["presentation_lifetime.h", "palette.h", "spines.h", "case_pose.h", 
     subprocess.run([str(moc), str(root / "src" / name), "-o", str(output)], check=True)
 library = native / library_name
 compiled_library = destination / library_name
+modules = ["Core", "Gui", "Qml", "Quick", "Network"]
 if windows:
-    modules = ["Core", "Gui", "Qml", "Quick", "Network"]
     subprocess.run(["cl", *msvc, "/O2", "/LD", *includes(*modules), "/I" + str(destination), "/I" + str(root / "src"),
         *[str(root / "src" / name) for name in sources], *[str(destination / ("moc_" + name + ".cpp")) for name in mocked],
         "/Fe" + str(compiled_library), "/Fo" + str(destination) + "\\", "/link",
         *[str(libraries / f"Qt6{module}.lib") for module in modules]], check=True)
+elif mac:
+    # The host process has already loaded these frameworks; the library
+    # names them by @rpath, the way the host's own bundle does.
+    subprocess.run([*clang, "-O2", "-dynamiclib", "-fPIC", *includes(*modules), "-I" + str(destination), "-I" + str(root / "src"),
+        *[str(root / "src" / name) for name in sources], *[str(destination / ("moc_" + name + ".cpp")) for name in mocked],
+        "-o", str(compiled_library), "-install_name", "@rpath/" + library_name, *frameworks(*modules)], check=True)
 else:
     native_flags = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "--libs", "Qt6Quick", "Qt6Gui", "Qt6Network"], text=True))
     subprocess.run(["c++", "-std=c++17", "-O2", "-fPIC", "-shared", "-s", "-I" + str(destination), "-I" + str(root / "src"),
         *[str(root / "src" / name) for name in sources],
         *[str(destination / ("moc_" + name + ".cpp")) for name in mocked], "-o", str(compiled_library), *native_flags], check=True)
 compiled_library.replace(library)
+# The built folder holds what the package holds beside the worker, so the
+# worker tests run it the way the host does.
+for dependency, name in worker_libraries:
+    (destination / name).parent.mkdir(parents=True, exist_ok=True)
+    if mac:
+        # Qt's frameworks hold both processors; the package keeps this one's.
+        # Each slice carries its own signature, so the thin copy stays signed.
+        subprocess.run(["lipo", str(dependency), "-thin", architecture, "-output", str(destination / name)], check=True)
+    else:
+        shutil.copyfile(dependency, destination / name)
+if mac:
+    # Everything the worker and its QtCore load by @rpath must travel with them.
+    bundled = {name for _, name in worker_libraries}
+    for binary in [destination / worker_name, *(destination / name for name in bundled)]:
+        linked = subprocess.check_output(["otool", "-L", str(binary)], text=True).splitlines()[1:]
+        missing = [line.split()[0] for line in linked
+                   if line.split()[0].startswith("@rpath/") and line.split()[0].removeprefix("@rpath/") not in bundled]
+        if missing:
+            raise SystemExit(f"{binary.name} loads {missing}, which the package does not carry")
 native_folder = "native_" + hashlib.sha256(library.read_bytes()).hexdigest()[:12]
 archive = root / "dist" / f"chilpa-nest-{manifest['version']}-{target}.zip"
 
@@ -113,7 +160,7 @@ Item {
     }
 }
 '''
-formatter = binaries / "qmlformat.exe" if windows else libexec.parent / "bin/qmlformat"
+formatter = binaries / ("qmlformat.exe" if windows else "qmlformat") if windows or mac else libexec.parent / "bin/qmlformat"
 if formatter.is_file():
     with tempfile.TemporaryDirectory(prefix="nest-qml-validate-") as temporary:
         candidate=Path(temporary)/"Nest.qml"
@@ -121,8 +168,8 @@ if formatter.is_file():
         subprocess.run([str(formatter),"--ignore-settings",str(candidate)],stdout=subprocess.DEVNULL,check=True)
 with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as package:
     package.write(destination / worker_name, worker_name)
-    for dependency in worker_libraries:
-        package.write(dependency, dependency.name)
+    for _, name in worker_libraries:
+        package.write(destination / name, name)
     for name in ["manifest.json", "icon.svg", "LICENSE", "compatibility.json"]:
         package.write(root / name, name)
     package.writestr("qml/Nest.qml", bundle)
