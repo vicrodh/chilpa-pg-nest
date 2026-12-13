@@ -26,7 +26,8 @@ with tempfile.TemporaryDirectory(prefix="nest-qml-") as folder:
             print(f"SKIPPED FILE {test.name}")
             continue
         output = Path(folder) / (test.stem + ".txt")
-        result = subprocess.run([runner, "-input", str(test), "-o", f"{output},txt"], cwd=root)
+        # tests/imports stands in for the host modules a test needs.
+        result = subprocess.run([runner, "-import", str(root / "tests/imports"), "-input", str(test), "-o", f"{output},txt"], cwd=root)
         text = output.read_text(errors="replace") if output.is_file() else ""
         print(text)
         totals = re.search(r"Totals: (\d+) passed, (\d+) failed", text)

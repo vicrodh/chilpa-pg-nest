@@ -23,6 +23,8 @@ public:
     Q_INVOKABLE void images(const QString &release);
     Q_INVOKABLE void save(const QUrl &source, const QRectF &crop);
     Q_INVOKABLE bool previewLocal(const QUrl &source);
+    // A path as the system's file dialog gives it, native separators included.
+    Q_INVOKABLE QUrl localFile(const QString &path) const;
     Q_INVOKABLE void cancel();
 signals:
     void changed();

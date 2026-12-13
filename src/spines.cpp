@@ -48,6 +48,9 @@ void SpineLibrary::images(const QString &release) {
     if (!uuid.match(release).hasMatch()) return fail(QStringLiteral("The edition has no valid identifier."));
     get(QUrl("https://coverartarchive.org/release/" + release), "images");
 }
+QUrl SpineLibrary::localFile(const QString &path) const {
+    return path.startsWith(QLatin1String("file:")) ? QUrl(path) : QUrl::fromLocalFile(path);
+}
 bool SpineLibrary::previewLocal(const QUrl &source) {
     m_error.clear();
     QImageReader reader(source.toLocalFile());
