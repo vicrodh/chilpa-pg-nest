@@ -82,7 +82,17 @@ Rectangle {
         onLoaded:{item.controller=control;item.backend=nest.backend;item.open()}
     }
     Connections { target:backend; function onErrorChanged(){control.reconcile()} function onActiveAlbumIdChanged(){if(!control.busy)control.reconcile()} }
-    Loader { id:search; x:16; y:10; width:parent.width-32; height:40; sourceComponent:backend.searchComponent }
+    Loader { id:search; x:16; y:10; width:parent.width-32-(back.visible ? back.width+16:0); height:40; sourceComponent:backend.searchComponent }
+    // Alone in the top corner, away from the shelves, the index and the deck.
+    ReturnButton {
+        id:back
+        objectName:"nestReturn"
+        anchors.right:parent.right; anchors.rightMargin:16; y:10
+        visible:nest.presentation !== null && nest.presentation.hostPresented
+        colors:nest.colors; glyph:backend.returnGlyph; glyphFamily:backend.returnGlyphFamily
+        tip:backend.tr("Return to Chilpa")
+        onClicked:nest.presentation.integration.host.leave()
+    }
     Loader { id:index; x:16; y:52; width:parent.width-32; height:showIndex ? 34 : 0; active:showIndex; sourceComponent:backend.indexComponent }
     Shelf {
         id:shelf

@@ -478,6 +478,44 @@ TestCase {
         compare(stage.surface, surface)
         stage.destroy()
     }
+    Component { id: hostFactory; QtObject { property bool active: true; property var window: null; property var trayTarget: null; property int left: 0; function leave() { left++ } function toggleFullscreen() {} } }
+    function test_the_return_button_leaves_and_stays_clear_of_the_rest() {
+        view.visible = false
+        const stage = createTemporaryObject(presentationFactory, test), host = createTemporaryObject(hostFactory, test)
+        const back = named(stage, "nestReturn"), surface = stage.surface
+        verify(!back.visible, "without a host there is nothing to return to")
+        stage.display.host = host
+        verify(back.visible)
+        surface.showIndex = true
+        for (const width of [1180, 1024, 620, 360]) {
+            stage.width = width
+            waitForRendering(stage)
+            const search = named(stage, "nestSearch"), at = back.mapToItem(stage, 0, 0)
+            verify(at.x >= search.mapToItem(stage, search.width, 0).x + 16, "clear of the search at " + width)
+            verify(at.x + back.width <= stage.width)
+            verify(at.y + back.height <= 46, "above the index and the shelves")
+        }
+        stage.width = 1180
+        waitForRendering(stage)
+        // A swipe that starts on it and ends outside does nothing.
+        const touch = touchEvent(back)
+        touch.press(0, back, back.width / 2, back.height / 2).commit()
+        touch.move(0, back, -80, 90).commit()
+        touch.release(0, back, -80, 90).commit()
+        compare(host.left, 0)
+        touch.press(0, back, back.width / 2, back.height / 2).commit()
+        touch.release(0, back, back.width / 2, back.height / 2).commit()
+        compare(host.left, 1)
+        mouseClick(back)
+        compare(host.left, 2)
+        // Under the settings it is out of reach.
+        surface.sortingOpen = true
+        waitForRendering(stage)
+        mouseClick(back)
+        compare(host.left, 2)
+        stage.display.host = null
+        stage.destroy()
+    }
     function test_unloading_fullscreen_restores_the_host_window() {
         view.visible = false
         const stage = createTemporaryObject(presentationFactory, test)

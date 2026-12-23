@@ -15,8 +15,9 @@ the CD, and Eject returns it to its case. Drag the CD into either player.
 ## Presentation and controls
 
 Nest opens as a complete presentation in the existing Chilpa window. Its
-View submenu appears in the standard player's existing flyout. Search is
-the only header control. Escape closes a panel, overlay or case before
+View submenu appears in the standard player's existing flyout. The
+header holds the search and, alone in the opposite corner, a quiet button
+that returns to Chilpa. Escape closes a panel, overlay or case before
 leaving the presentation; F11 toggles fullscreen and exit restores the
 previous window geometry. The library surface, selection and playback are
 shared, rather than copied into a second application or audio engine.

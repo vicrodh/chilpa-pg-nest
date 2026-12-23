@@ -14,6 +14,8 @@ QtObject {
     property bool reducedMotion:false
     readonly property Component indexComponent: null
     readonly property Component hintComponent: null
+    readonly property string returnGlyph: "\u2039"
+    readonly property string returnGlyphFamily: ""
     readonly property Component searchComponent: Component { DemoSearch { backend: demo } }
     readonly property Component settingsComponent: Component { DemoSettings { backend: demo } }
     readonly property Component overlayComponent: Component { DemoOverlay { backend: demo } }

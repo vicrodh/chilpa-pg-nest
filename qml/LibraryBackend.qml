@@ -24,6 +24,8 @@ QtObject {
     property var surface: null
     readonly property var nativeDisplay: HostViews.DisplayMode
     readonly property var dragLayer: HostViews.DisplayMode.dragLayer
+    readonly property string returnGlyph: HostTheme.Icons.chevronLeft
+    readonly property string returnGlyphFamily: HostTheme.Icons.outline
     readonly property Component searchComponent: Component { HostSearch { backend: library } }
     readonly property Component settingsComponent: Component { HostSettings { backend: library } }
     readonly property Component overlayComponent: Component { HostOverlay { backend: library } }
